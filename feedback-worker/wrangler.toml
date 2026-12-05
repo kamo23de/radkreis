@@ -1,0 +1,19 @@
+# Cloudflare-Worker für das Feedback-Formular des Radrouten-Radars
+# Bereitstellen:  npx wrangler deploy        (im Ordner feedback-worker)
+# Token setzen:   npx wrangler secret put GITHUB_TOKEN
+name = "radkreis-feedback"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+[vars]
+GITHUB_REPO = "kamo23de/radkreis"
+ALLOWED_ORIGINS = "https://kamo23de.github.io"
+
+# Schutz gegen Massen-Einsendungen: höchstens 3 Einsendungen pro Minute und IP-Adresse
+[[ratelimits]]
+name = "FEEDBACK_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 3
+  period = 60

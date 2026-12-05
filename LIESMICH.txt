@@ -76,3 +76,7 @@ Tempo-Modell
   Höchsttempo bergab je Radtyp (Rennrad 50, Trekking 40, Gravel/MTB 35 km/h).
 - Radtyp (Luftwiderstand, Rollwiderstand) folgt dem gewählten Routing-Profil.
 - „konstantes Ø-Tempo“ rechnet wie früher: Fahrzeit = Strecke ÷ Tempo.
+
+Feedback
+- Der Button „💬 Feedback“ legt Rückmeldungen als GitHub-Issue an – ohne GitHub-Konto der Nutzer.
+- Einmalige Einrichtung des Feedback-Dienstes: siehe feedback-worker/LIESMICH.md

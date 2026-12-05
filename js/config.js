@@ -17,3 +17,9 @@ export const CLIM_YEARS  = 5;
 export const RAIN_WEIGHT = 2;               // Startzeit-Score: 1 mm Regen ≙ 2 km/h Gegenwind
 export const COLORS = ['#e6194b','#1f77b4','#2ca02c','#ff7f0e','#9467bd','#17becf','#d62790','#8c564b','#7f7f00','#1a237e','#00897b','#5d4037'];
 export const STORE_KEY = 'radrouten-radar-v1';
+
+/* ================================================================ Feedback
+   Adresse des Feedback-Dienstes (Cloudflare Worker aus dem Ordner feedback-worker, siehe dortige LIESMICH).
+   Leer = Dienst noch nicht eingerichtet → das Formular bietet ersatzweise GitHub (mit Konto) und „Text kopieren“ an. */
+export const FEEDBACK_ENDPOINT = '';
+export const GITHUB_REPO = 'kamo23de/radkreis';

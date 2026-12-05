@@ -298,3 +298,17 @@ export function trafficLevel(t){ // 0 autofrei · 1 ruhig · 2 mäßig · 3 viel
   if(t.motor_vehicle==='no'||t.motorcar==='no') l=Math.min(l,0);
   return l;
 }
+
+/* ================================================================ Feedback (reine Hilfsfunktionen) */
+export const FEEDBACK_CATEGORIES = {bug:'Fehler', idea:'Verbesserung', general:'Allgemein'};
+// Ersatzweg mit GitHub-Konto: vorausgefülltes „Neues Issue“. Text wird gekürzt, damit die Adresse nicht zu lang wird.
+export function feedbackIssueUrl(repo, {category, message, name, context}, maxBody=5000){
+  const cat=FEEDBACK_CATEGORIES[category]||'Allgemein';
+  const first=String(message||'').trim().split('\n').find(l=>l.trim())||'';
+  const title=`[${cat}] ${first.replace(/\s+/g,' ').slice(0,70)}`;
+  const ctx=Object.entries(context||{}).map(([k,v])=>`- ${k}: ${v}`).join('\n');
+  let body=`**Kategorie:** ${cat}\n**Von:** ${name?String(name).trim():'–'}\n\n${String(message||'').trim()}`+(ctx?`\n\n<details><summary>Technische Angaben</summary>\n\n${ctx}\n</details>`:'');
+  if(body.length>maxBody) body=body.slice(0,maxBody-1)+'…';
+  const q=new URLSearchParams({title, body, labels:`feedback,${cat}`});
+  return `https://github.com/${repo}/issues/new?${q}`;
+}
