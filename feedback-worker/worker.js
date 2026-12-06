@@ -122,9 +122,8 @@ async function handle(request, env) {
   return json({ ok: true, number: created.number, url: created.html_url }, 201, cors);
 }
 
-// Nur der Standard-Export: Cloudflare nutzt fetch(); die übrigen Einträge sind für die Tests da.
+// Cloudflare erlaubt im Standard-Export nur Handler-Funktionen (fetch, scheduled …) – keine weiteren Einträge.
 export default {
-  CATEGORIES, LIMITS, validate, buildIssue, handle,
   async fetch(request, env) {
     try { return await handle(request, env); }
     catch { return new Response(JSON.stringify({ error: 'Interner Fehler im Feedback-Dienst.' }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } }); }

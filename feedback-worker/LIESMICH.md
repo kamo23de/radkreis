@@ -46,6 +46,15 @@ export const FEEDBACK_ENDPOINT = 'https://radkreis-feedback.<dein-name>.workers.
 
 Solange das Feld leer ist, bietet das Formular ersatzweise „Mit eigenem GitHub-Konto melden“ und „Text kopieren“ an.
 
+## Wenn „Deploy“ im Browser scheitert
+
+Meldung *„The Worker deploy did not complete. Try deploying again.“*:
+
+1. Sicherstellen, dass die **aktuelle `worker.js`** aus diesem Ordner eingefügt ist (komplett ersetzen, nichts vom Hello-World-Beispiel übrig lassen).
+2. Prüfen, ob die **E-Mail-Adresse des Cloudflare-Kontos bestätigt** ist und unter *Workers & Pages* eine **workers.dev-Subdomain** gewählt wurde.
+3. Testweise das unveränderte „Hello World“ deployen: Klappt auch das nicht, liegt es am Konto bzw. an Cloudflare (Status: https://www.cloudflarestatus.com) – nicht am Code.
+4. Ausweichweg: Variante B mit Wrangler – sie nutzt einen anderen Weg als das Dashboard.
+
 ## Schutz und Datenschutz
 
 - Nur Anfragen von `ALLOWED_ORIGINS` werden angenommen; ein unsichtbares Lockfeld fängt einfache Bots ab.
