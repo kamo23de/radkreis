@@ -21,5 +21,5 @@ export const STORE_KEY = 'radrouten-radar-v1';
 /* ================================================================ Feedback
    Adresse des Feedback-Dienstes (Cloudflare Worker aus dem Ordner feedback-worker, siehe dortige LIESMICH).
    Leer = Dienst noch nicht eingerichtet → das Formular bietet ersatzweise GitHub (mit Konto) und „Text kopieren“ an. */
-export const FEEDBACK_ENDPOINT = 'radkreis-feedback.kmorisse.workers.dev';
+export const FEEDBACK_ENDPOINT = 'https://radkreis-feedback.kmorisse.workers.dev';
 export const GITHUB_REPO = 'kamo23de/radkreis';

@@ -2,7 +2,7 @@
 // Versand über den Feedback-Dienst (Cloudflare Worker, Ordner feedback-worker) – Nutzer brauchen kein GitHub-Konto.
 // Ist der Dienst nicht eingerichtet oder nicht erreichbar, gibt es zwei Ersatzwege: GitHub mit eigenem Konto oder Text kopieren.
 import { FEEDBACK_ENDPOINT, GITHUB_REPO } from './config.js';
-import { FEEDBACK_CATEGORIES, feedbackIssueUrl } from './core.js';
+import { FEEDBACK_CATEGORIES, feedbackIssueUrl, normalizeEndpoint } from './core.js';
 import { state } from './state.js';
 import { $, esc } from './util.js';
 import { profileName } from './routing.js';
@@ -18,6 +18,7 @@ const CATS=[
   {key:'general', icon:'💬', hint:'Lob, Fragen, Eindrücke …'}
 ];
 const MIN=10, MAX=4000;
+const ENDPOINT=normalizeEndpoint(FEEDBACK_ENDPOINT);
 let draft={category:'bug', message:'', name:'', withContext:true};   // bleibt erhalten, wenn das Formular geschlossen wird
 try{ const n=localStorage.getItem('rr-feedback-name'); if(n) draft.name=n; }catch{}
 
@@ -85,11 +86,11 @@ async function send(){
   if($('fbWebsite').value) { closeModal(); return; }   // Honeypot (nur für Bots sichtbar)
   const p=payload(); if(p.message.length<MIN) return;
   try{ if(p.name) localStorage.setItem('rr-feedback-name',p.name); }catch{}
-  if(!FEEDBACK_ENDPOINT){ fallback('Der Feedback-Dienst ist noch nicht eingerichtet.'); return; }
+  if(!ENDPOINT){ fallback('Der Feedback-Dienst ist noch nicht eingerichtet.'); return; }
   const btn=$('fbSend'); btn.disabled=true; btn.innerHTML='<span class="spin"></span> wird gesendet …'; setStatus('');
   const ctrl=new AbortController(), tm=setTimeout(()=>ctrl.abort(),20000);
   try{
-    const res=await fetch(FEEDBACK_ENDPOINT,{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...p, website:''}), signal:ctrl.signal});
+    const res=await fetch(ENDPOINT,{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...p, website:''}), signal:ctrl.signal});
     const j=await res.json().catch(()=>({}));
     if(!res.ok||!j.ok) throw new Error(j.error||`Fehler ${res.status}`);
     draft.message='';

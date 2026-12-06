@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import W from '../feedback-worker/worker.js';
-import { feedbackIssueUrl } from '../js/core.js';
+import { feedbackIssueUrl, normalizeEndpoint } from '../js/core.js';
 
 const ORIGIN = 'https://kamo23de.github.io';
 const ENV = { GITHUB_TOKEN: 'geheim', GITHUB_REPO: 'kamo23de/radkreis', ALLOWED_ORIGINS: ORIGIN };
@@ -105,4 +105,10 @@ test('feedbackIssueUrl: vorausgefülltes GitHub-Issue als Ersatzweg', () => {
   assert.equal(u.searchParams.get('labels'), 'feedback,Fehler');
   assert.ok(u.searchParams.get('body').length <= 2000);
   assert.match(u.searchParams.get('body'), /Karsten/);
+});
+
+test('normalizeEndpoint: Adresse ohne https:// wird ergänzt', () => {
+  assert.equal(normalizeEndpoint('radkreis-feedback.kmorisse.workers.dev'), 'https://radkreis-feedback.kmorisse.workers.dev');
+  assert.equal(normalizeEndpoint(' https://x.workers.dev '), 'https://x.workers.dev');
+  assert.equal(normalizeEndpoint(''), '');
 });

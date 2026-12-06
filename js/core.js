@@ -301,6 +301,11 @@ export function trafficLevel(t){ // 0 autofrei · 1 ruhig · 2 mäßig · 3 viel
 
 /* ================================================================ Feedback (reine Hilfsfunktionen) */
 export const FEEDBACK_CATEGORIES = {bug:'Fehler', idea:'Verbesserung', general:'Allgemein'};
+// Dienst-Adresse absichern: ohne „https://“ würde der Browser sie als Pfad der eigenen Seite deuten
+export function normalizeEndpoint(u){
+  const s=String(u||'').trim(); if(!s) return '';
+  return /^https?:\/\//i.test(s)?s:'https://'+s.replace(/^\/+/,'');
+}
 // Ersatzweg mit GitHub-Konto: vorausgefülltes „Neues Issue“. Text wird gekürzt, damit die Adresse nicht zu lang wird.
 export function feedbackIssueUrl(repo, {category, message, name, context}, maxBody=5000){
   const cat=FEEDBACK_CATEGORIES[category]||'Allgemein';
