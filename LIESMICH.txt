@@ -80,3 +80,4 @@ Tempo-Modell
 Feedback
 - Der Button „💬 Feedback“ legt Rückmeldungen als GitHub-Issue an – ohne GitHub-Konto der Nutzer.
 - Einmalige Einrichtung des Feedback-Dienstes: siehe feedback-worker/LIESMICH.md
+
