@@ -331,3 +331,46 @@ test('Tempo-Modell: Straße ohne Belagsangabe ergibt in der Ebene das eingestell
   const mt = C.movingProfile(segs, { P: C.flatPower(25, { m: 85, cda: b.cda, crr: b.crr.paved }), m: 85, cda: b.cda, crrOf: () => b.crr[surf], vmaxKmh: b.vmax }).at(-1);
   near(cum.at(-1) / 1000 / mt, 25, 0.01);
 });
+
+/* ---- Wegpunkte für bikerouter.de */
+const kmE = 1 / 69.9, kmN = 1 / 111.2;            // Grad je km bei ≈ 51° N
+const line = (from, to, n) => Array.from({ length: n }, (_, i) => [from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n, 100]);
+const maxGapKm = pts => Math.max(...pts.slice(1).map((p, i) => C.haversine({ lat: pts[i][1], lng: pts[i][0] }, { lat: p[1], lng: p[0] }) / 1000));
+
+test('routeWaypoints: gerade Strecke – Endpunkte plus Füllpunkte, Lücken ≤ 10 km', () => {
+  const c = line([10, 51], [10 + 50 * kmE, 51], 500).concat([[10 + 50 * kmE, 51, 100]]);
+  const w = C.routeWaypoints(c);
+  assert.deepEqual(w[0], c[0]); assert.deepEqual(w.at(-1), c.at(-1));
+  assert.ok(w.length >= 6 && w.length <= 8, `Anzahl ${w.length}`);
+  assert.ok(maxGapKm(w) <= 10.01, `größte Lücke ${maxGapKm(w)}`);
+});
+
+test('routeWaypoints: Abzweig wird übernommen, kleines Gewackel nicht', () => {
+  const corner = [10 + 8 * kmE, 51];
+  const c = line([10, 51], corner, 80).concat(line(corner, [10 + 8 * kmE, 51 + 8 * kmN], 80), [[10 + 8 * kmE, 51 + 8 * kmN, 100]]);
+  c[40] = [c[40][0], c[40][1] + 0.1 * kmN, 100];                       // 100 m Versatz: kein eigener Wegpunkt
+  const w = C.routeWaypoints(c);
+  assert.ok(w.some(p => p === c[80]), 'Ecke enthalten');
+  assert.ok(!w.some(p => p === c[40]), 'Gewackel nicht enthalten');
+  assert.equal(w.length, 3);
+});
+
+test('routeWaypoints: Hin- und Rückweg – Wendepunkt und Rückkehr zum Start enthalten', () => {
+  const S = [10, 51], T = [10 + 20 * kmE, 51], V = [10 + 10 * kmE, 51 + 5 * kmN];
+  const out = line(S, T, 200), back = line(T, V, 100).concat(line(V, S, 100), [[...S, 100]]);
+  const c = out.concat(back), split = out.length;                       // c[split] = Wendepunkt T
+  const w = C.routeWaypoints(c, { splitIdx: split });
+  assert.deepEqual(w[0], c[0]); assert.deepEqual(w.at(-1), c.at(-1));
+  assert.ok(w.includes(c[split]), 'Wendepunkt');
+  assert.ok(w.includes(c[split + 100]), 'Umweg-Punkt des Rückwegs');
+  // gleiche Strecke zurück: Wendepunkt bleibt erhalten, obwohl Hin- und Rückweg deckungsgleich sind
+  const same = out.concat(out.slice().reverse()), ws = C.routeWaypoints(same, { splitIdx: out.length - 1 });
+  assert.ok(ws.includes(same[out.length - 1]) && ws.length >= 3);
+});
+
+test('routeWaypoints: Anzahl bleibt bei langen, kurvigen Routen begrenzt', () => {
+  const c = Array.from({ length: 20000 }, (_, i) => [10 + i * 0.0002, 51 + 0.02 * Math.sin(i / 30), 100]);   // ≈ 280 km Zickzack
+  const w = C.routeWaypoints(c);
+  assert.ok(w.length <= 40 + 62, `Anzahl ${w.length}`);
+  assert.deepEqual(w[0], c[0]); assert.deepEqual(w.at(-1), c.at(-1));
+});

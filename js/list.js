@@ -3,10 +3,10 @@ import { haversine } from './core.js';
 import { CLIM_YEARS } from './config.js';
 import { state } from './state.js';
 import { $, esc, fmtDT, fmtTime, headTxt, km, nf0, nf1, nf2 } from './util.js';
-import { computeRoute, RET_MODES } from './routing.js';
+import { computeRoute, profileName, RET_MODES } from './routing.js';
 import { fmtH, hoursPerDay, scheduleWeather, speedKmh, startUnix, timePlan, wxInfo } from './weather.js';
 import { label, removeTarget, select } from './targets.js';
-import { bikerouterLink, exportOne, sendTo } from './export.js';
+import { bikerouterLink, bikerouterWaypoints, exportOne, sendTo } from './export.js';
 import { rankOf, retRowHtml, timeRowHtml, wayRowHtml } from './ranking.js';
 import { fmtV, paceModel, paceShort, vReqTitle } from './pace.js';
 import { renderAll } from './render.js';
@@ -78,7 +78,7 @@ export function renderList(){
           ${Object.entries(RET_MODES).map(([k,v])=>`<option value="${k}" ${(r.retMode||'none')===k?'selected':''}>↩ ${v}</option>`).join('')}
         </select>
         ${r.status==='error'?'<button class="small" data-act="retry">↻ Erneut</button>':''}
-        <a class="small" href="${bikerouterLink(r)}" target="_blank" rel="noopener" style="font-size:12.5px;align-self:center;margin-left:2px">bikerouter.de ↗</a>
+        <a class="small" href="${bikerouterLink(r)}" target="_blank" rel="noopener" style="font-size:12.5px;align-self:center;margin-left:2px" title="${m.ok?`In bikerouter.de öffnen – mit ${bikerouterWaypoints(r).length} Wegpunkten entlang der Route${r.retLen?' (Hin- und Rückweg)':''}, damit dort dieselbe Strecke berechnet wird. Profil: ${esc(profileName())}.`:'In bikerouter.de öffnen (Start und Ziel – die Route ist hier noch nicht berechnet).'}">bikerouter.de ↗</a>
         <span style="flex:1"></span>
         <button class="small" data-act="del" title="Ziel entfernen">✕</button>
       </div></div>`;
