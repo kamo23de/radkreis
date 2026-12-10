@@ -1,5 +1,5 @@
 // Radrouten-Radar – Modul „export“
-import { simplifyCoords } from './core.js';
+import { routeWaypoints, simplifyCoords } from './core.js';
 import { state } from './state.js';
 import { $, esc, fmtDT, headTxt, isTouch, km, nf0, nf1 } from './util.js';
 import { profileName } from './routing.js';
@@ -85,7 +85,20 @@ export function sendTo(key,r){
 $('modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
 
+// Übergabe an bikerouter.de: Wegpunkte entlang der berechneten Route (inkl. Rückweg), damit bikerouter
+// dieselbe Strecke berechnet. Noch nicht berechnet: Start → Ziel (→ Start, wenn ein Rückweg geplant ist).
+export function bikerouterWaypoints(r){
+  if(r.status==='ok'&&r.coords&&r.coords.length>1)
+    return routeWaypoints(r.coords,{splitIdx:r.retLen?r.outIdx:null}).map(c=>[c[0],c[1]]);
+  const s=[state.start.lng,state.start.lat], t=[r.latlng.lng,r.latlng.lat];
+  return (r.retMode&&r.retMode!=='none')?[s,t,s]:[s,t];
+}
 export function bikerouterLink(r){
-  const z=r.lengthM>300e3?6:r.lengthM>80e3?8:10;
-  return `https://bikerouter.de/#map=${z}/${state.start.lat.toFixed(5)}/${state.start.lng.toFixed(5)}/standard&lonlats=${state.start.lng.toFixed(6)},${state.start.lat.toFixed(6)};${r.latlng.lng.toFixed(6)},${r.latlng.lat.toFixed(6)}&profile=${encodeURIComponent(profileName())}`;
+  const pts=bikerouterWaypoints(r);
+  const lats=pts.map(p=>p[1]), lngs=pts.map(p=>p[0]);
+  const cLat=(Math.min(...lats)+Math.max(...lats))/2, cLng=(Math.min(...lngs)+Math.max(...lngs))/2;
+  const span=Math.max(Math.max(...lats)-Math.min(...lats),(Math.max(...lngs)-Math.min(...lngs))*Math.cos(cLat*Math.PI/180),0.01);
+  const z=Math.max(4,Math.min(14,Math.floor(Math.log2(360/span))-1));
+  return `https://bikerouter.de/#map=${z}/${cLat.toFixed(5)}/${cLng.toFixed(5)}/standard`+
+    `&lonlats=${pts.map(p=>`${p[0].toFixed(5)},${p[1].toFixed(5)}`).join(';')}&profile=${encodeURIComponent(profileName())}`;
 }

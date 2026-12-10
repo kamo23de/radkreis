@@ -53,7 +53,7 @@ export function overlapShare(outC,retC){ // Anteil des Rückwegs, der auf dem Hi
   for(let i=1;i<retC.length;i++){ const d=haversine(llOf(retC[i-1]),llOf(retC[i])); tot+=d; if(set.has(key(retC[i]))) hit+=d; }
   return tot?hit/tot:0;
 }
-export function simplifyCoords(coords,tol=2,maxPts=10000){ // Douglas-Peucker in Metern, entfernt nur redundante Punkte
+export function simplifyCoords(coords,tol=2,maxPts=10000,maxTol=200){ // Douglas-Peucker in Metern, entfernt nur redundante Punkte
   const n=coords.length; if(n<3) return coords;
   const lat0=rad(coords[0][1]), kx=111320*Math.cos(lat0), ky=110540;
   const P=coords.map(c=>[c[0]*kx,c[1]*ky]);
@@ -66,8 +66,33 @@ export function simplifyCoords(coords,tol=2,maxPts=10000){ // Douglas-Peucker in
       if(md>t2&&mi>0){ keep[mi]=1; stack.push([a,mi],[mi,b]); } }
     return coords.filter((_,i)=>keep[i]);
   };
-  let out=run(tol); while(out.length>maxPts&&tol<200){ tol*=1.6; out=run(tol); }
+  let out=run(tol); while(out.length>maxPts&&tol<maxTol){ tol*=1.6; out=run(tol); }
   return out;
+}
+
+/* ---- Wegpunkte für die Übergabe an einen Routenplaner (z. B. bikerouter.de)
+   Ziel: Der Planer soll aus den Wegpunkten dieselbe Strecke berechnen. Gewählt werden die Punkte, an denen
+   die Route deutlich abbiegt (Douglas-Peucker, Toleranz tolM), plus Füllpunkte bei Lücken über maxGapM.
+   Mit splitIdx (Wendepunkt) werden Hin- und Rückweg getrennt behandelt, der Wendepunkt ist immer dabei. */
+export function routeWaypoints(coords,{splitIdx=null,tolM=250,maxGapM=10000,maxPerPart=40}={}){
+  const n=coords.length; if(n<2) return coords.slice();
+  const cum=cumDist(coords), L=cum[n-1];
+  const gap=Math.max(maxGapM,L/60);                         // sehr lange Touren: weniger Füllpunkte
+  const parts=splitIdx>0&&splitIdx<n-1?[[0,splitIdx],[splitIdx,n-1]]:[[0,n-1]];
+  const idx=new Set();
+  for(const [a,b] of parts){
+    const seg=coords.slice(a,b+1), pos=new Map(seg.map((c,i)=>[c,a+i]));
+    simplifyCoords(seg,tolM,maxPerPart,1e6).forEach(c=>idx.add(pos.get(c)));
+    idx.add(a); idx.add(b);
+  }
+  const sorted=[...idx].sort((x,y)=>x-y), out=[];
+  for(let k=0;k<sorted.length;k++){
+    const i=sorted[k]; out.push(i);
+    const j=sorted[k+1]; if(j==null) break;
+    const d=cum[j]-cum[i];
+    if(d>gap){ const m=Math.ceil(d/gap); for(let q=1;q<m;q++){ const t=idxAt(cum,cum[i]+d*q/m); if(t>i&&t<j) out.push(t); } }
+  }
+  return [...new Set(out)].map(i=>coords[i]);
 }
 
 /* ================================================================ Zeitmodell
