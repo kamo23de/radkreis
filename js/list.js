@@ -8,7 +8,7 @@ import { fmtH, hoursPerDay, scheduleWeather, speedKmh, startUnix, timePlan, wxIn
 import { label, removeTarget, select } from './targets.js';
 import { bikerouterLink, exportOne, sendTo } from './export.js';
 import { rankOf, retRowHtml, timeRowHtml, wayRowHtml } from './ranking.js';
-import { fmtV, paceShort, vReqTitle } from './pace.js';
+import { fmtV, paceModel, paceShort, vReqTitle } from './pace.js';
 import { renderAll } from './render.js';
 import { save } from './storage.js';
 
@@ -62,7 +62,7 @@ export function renderList(){
         <div><span>Abstieg</span><b>${nf0.format(r.descent)} m</b></div>
         <div><span>Luftlinie</span><b>${km(m.beeline)} km</b></div>
         <div><span>max. Höhe</span><b>${m.maxEle!=null?nf0.format(m.maxEle)+' m':'–'}</b></div>
-        <div><span>Fahrzeit*</span><b>${fmtTime(r.timeS)}</b></div></div>${timeRowHtml(r)}${retRowHtml(r)}${wayRowHtml(r)}${wxRowHtml(r)}`;
+        ${(pl=>`<div title="Reine Fahrzeit ohne Pausen – ${esc(paceShort())}${pl&&!pl.windy&&paceModel()==='phys'?', noch ohne Wind':''}. Zum Vergleich BRouter-Schätzung (eigenes Tempo je Routing-Profil): ${fmtTime(r.timeS)}"><span>Fahrzeit</span><b>${pl?fmtH(pl.moveAtSpeed):'–'}</b>${pl?`<span style="font-size:11px">Ø ${nf1.format(pl.vAvg)} km/h</span>`:''}</div>`)(timePlan(r))}</div>${timeRowHtml(r)}${retRowHtml(r)}${wayRowHtml(r)}${wxRowHtml(r)}`;
     return `<div class="card${r.id===state.selectedId?' sel':''}" style="--c:${r.color}" data-id="${r.id}">
       <div class="t"><span class="num">${r.num}</span>${rankOf(r)?`<span class="rkb r${rankOf(r)}" title="Rang in der Bewertung">#${rankOf(r)}</span>`:''}<span class="nm" title="${esc(label(r))}">${esc(label(r))}</span>
         ${outside?'<span class="badge warn" title="Ziel liegt außerhalb des Kreises">außerhalb</span>':''}
@@ -82,7 +82,7 @@ export function renderList(){
         <span style="flex:1"></span>
         <button class="small" data-act="del" title="Ziel entfernen">✕</button>
       </div></div>`;
-  }).join('') + (state.routes.some(r=>r.status==='ok')?'<div class="hint">* Fahrzeit-Schätzung von BRouter (Profil-abhängig). Ankunft &amp; Wetter nutzen dein Ø-Tempo.</div>':'');
+  }).join('') + (state.routes.some(r=>r.status==='ok')?`<div class="hint">Fahrzeit = reine Fahrzeit ohne Pausen, ${paceModel()==='phys'?'aus deinem Tempo in der Ebene mit Steigung, Untergrund und – sobald geladen – Wind':'Strecke ÷ Ø-Tempo'}. Dauer, Ankunft und Wetter rechnen mit diesem Wert plus Pausen und ggf. Nachtruhe.</div>`:'');
   box.querySelectorAll('button[data-pstep]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const r=state.routes.find(x=>x.id===b.dataset.rid); if(!r) return;
     r.pausePct=Math.min(90,Math.max(0,(+r.pausePct||0)+(+b.dataset.pstep))); state.defaultPause=r.pausePct; save(); scheduleWeather(150); renderAll(); });
   box.querySelectorAll('input[data-pause]').forEach(inp=>{ inp.onclick=e=>e.stopPropagation(); inp.onkeydown=e=>{ if(e.key==='Enter') inp.blur(); }; inp.onchange=()=>{ const r=state.routes.find(x=>x.id===inp.dataset.pause); if(!r) return;

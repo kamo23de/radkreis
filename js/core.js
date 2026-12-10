@@ -284,7 +284,12 @@ export function surfaceClass(t){
   if(t.highway==='track') return t.tracktype==='grade1'?'paved':t.tracktype==='grade2'?'good':'unpaved';
   return 'unknown';
 }
-export const LVL_CARFREE=new Set(['cycleway','path','footway','bridleway','pedestrian','track','steps','corridor']);
+export // Für den Rollwiderstand im Tempo-Modell: Straßen ohne Belagsangabe sind praktisch immer asphaltiert.
+// (Die Ranking-Kennzahl „befestigt“ nutzt weiter surfaceClass und zählt sie als „unbekannt“.)
+const PAVED_BY_DEFAULT=new Set(['motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link',
+  'tertiary','tertiary_link','unclassified','residential','living_street','service','road','pedestrian']);
+export function rollingSurface(t){ const c=surfaceClass(t); return c==='unknown'&&PAVED_BY_DEFAULT.has(t.highway)?'paved':c; }
+const LVL_CARFREE=new Set(['cycleway','path','footway','bridleway','pedestrian','track','steps','corridor']);
 export const LVL_QUIET=new Set(['residential','living_street','service','unclassified','road']);
 export const LVL_MEDIUM=new Set(['tertiary','tertiary_link']);
 export function trafficLevel(t){ // 0 autofrei · 1 ruhig · 2 mäßig · 3 viel Verkehr

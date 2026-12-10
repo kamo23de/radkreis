@@ -312,3 +312,22 @@ test('windGrid: Längengrade jenseits ±180° werden für die Abfrage zurückger
   assert.ok(g.some(p => p.lng > 180));
   for (const p of g) assert.ok(p.qlng >= -180 && p.qlng < 180);
 });
+
+test('rollingSurface: Straßen ohne Belagsangabe zählen fürs Tempo als Asphalt', () => {
+  const r = s => C.rollingSurface(C.parseTags(s));
+  assert.equal(r('highway=secondary'), 'paved');
+  assert.equal(r('highway=residential'), 'paved');
+  assert.equal(r('highway=track'), 'unpaved');            // Feldweg ohne Angabe bleibt unbefestigt
+  assert.equal(r('highway=path'), 'unknown');             // Wege ohne Angabe bleiben unbekannt
+  assert.equal(r('highway=cycleway'), 'unknown');
+  assert.equal(r('highway=secondary surface=gravel'), 'unpaved');   // vorhandene Angabe gilt
+  assert.equal(C.surfaceClass(C.parseTags('highway=secondary')), 'unknown', 'Ranking-Kennzahl unverändert');
+});
+
+test('Tempo-Modell: Straße ohne Belagsangabe ergibt in der Ebene das eingestellte Tempo', () => {
+  const b = C.BIKES.road, n = 400, coords = Array.from({ length: n + 1 }, (_, i) => [10 + i * 0.0015, 51, 0]);
+  const cum = C.cumDist(coords), segs = C.buildSegments(coords, cum);
+  const surf = C.rollingSurface(C.parseTags('highway=secondary'));
+  const mt = C.movingProfile(segs, { P: C.flatPower(25, { m: 85, cda: b.cda, crr: b.crr.paved }), m: 85, cda: b.cda, crrOf: () => b.crr[surf], vmaxKmh: b.vmax }).at(-1);
+  near(cum.at(-1) / 1000 / mt, 25, 0.01);
+});

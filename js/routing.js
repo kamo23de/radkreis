@@ -1,5 +1,5 @@
 // Radrouten-Radar – Modul „routing“
-import { bearing, climb, cumDist, destination, haversine, interpolate, overlapShare, parseTags, surfaceClass } from './core.js';
+import { bearing, climb, cumDist, destination, haversine, interpolate, overlapShare, parseTags, rollingSurface } from './core.js';
 import { LEG_M, MAX_PARALLEL, SEGMENT_THRESHOLD_M, SERVERS } from './config.js';
 import { state } from './state.js';
 import { $ } from './util.js';
@@ -119,7 +119,7 @@ function surfParts(legs){ // [[Länge, Untergrundklasse], …] in Fahrtrichtung 
   legs.forEach(L=>{
     const m=L.props&&L.props.messages; if(!Array.isArray(m)||m.length<2) return;
     const iD=m[0].indexOf('Distance'), iT=m[0].indexOf('WayTags'); if(iD<0||iT<0) return;
-    for(let i=1;i<m.length;i++){ const d=+m[i][iD]||0; if(d>0) parts.push([d,surfaceClass(parseTags(m[i][iT]))]); }
+    for(let i=1;i<m.length;i++){ const d=+m[i][iD]||0; if(d>0) parts.push([d,rollingSurface(parseTags(m[i][iT]))]); }
   });
   return parts;
 }

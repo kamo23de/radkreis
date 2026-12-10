@@ -1,7 +1,7 @@
 // Radrouten-Radar – Service Worker: App-Gerüst offline verfügbar machen.
 // Routing (bikerouter.de), Wetter (Open-Meteo), Suche und Kartenkacheln laufen immer übers Netz.
 // VERSION bei jeder Veröffentlichung erhöhen, damit alte Caches entfernt werden.
-const VERSION = 'rr-v9';
+const VERSION = 'rr-v10';
 const LOCAL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/bottom.js', './js/charts.js', './js/config.js', './js/core.js', './js/export.js', './js/feedback.js', './js/geocode.js', './js/list.js',
