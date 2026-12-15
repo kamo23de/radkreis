@@ -28,6 +28,11 @@ Hinweise
   zeigen, wohin der Wind weht, die Farbe die Stärke (blau ruhig → grün → gelb → rot → violett stürmisch).
   Zeitregler mit Abspielen, Zeitraum 24 h / 3 / 7 / 16 Tage, „⏱ Start“ springt zur geplanten Startzeit.
   Daten: Open-Meteo-Vorhersage (Wind in 10 m Höhe), je Ausschnitt bis ca. 220 Punkte.
+- Routing über BRouter auf brouter.de. Angeboten werden die Profile, die es dort gibt: Trekking,
+  Rennrad (fastbike), Rennrad wenig Verkehr, Gravel, Sicher, Kürzeste – oder ein eigener Profilname.
+  Die Engine von bikerouter.de gibt ihre Antworten nur für die eigene Website frei (CORS) und ist aus
+  dieser App heraus nicht nutzbar; der Link „bikerouter.de ↗“ öffnet die Route dort zum Weiterplanen.
+  Ist brouter.de ausgelastet, wiederholt die App die Anfrage und teilt lange Strecken in Etappen.
 - Gespeicherte Planungen liegen lokal im Browser des Geräts.
 - „🔗 Planung als Link teilen“ erzeugt einen Link mit Start, Zielen und Einstellungen (Radius, Profil,
   Startzeit, Tempo, max. Dauer, Rückweg, Pausen, Ranking-Gewichte) – zum Weitergeben oder um die

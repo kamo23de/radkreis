@@ -11,7 +11,7 @@ const baseLayers = {
 baseLayers['OpenStreetMap'].addTo(map);
 L.control.layers(baseLayers,null,{position:'topright'}).addTo(map);
 L.control.scale({imperial:false}).addTo(map);
-map.attributionControl.addAttribution('Routing: <a href="https://bikerouter.de">bikerouter.de</a> / BRouter · Wetter: <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0)');
+map.attributionControl.addAttribution('Routing: <a href="https://brouter.de">BRouter (brouter.de)</a> · Wetter: <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0)');
 
 export const hoverMarker = L.circleMarker([0,0],{radius:7,color:'#fff',weight:2,fillColor:'#111',fillOpacity:1,interactive:false});
 export const wxSegLayer = L.layerGroup().addTo(map);     // eingefärbte Routenabschnitte

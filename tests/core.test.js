@@ -383,7 +383,8 @@ test('classifyRoutingError: typische BRouter-Meldungen', () => {
   assert.equal(k(429, 'Too many requests'), 'transient');
   assert.equal(k(500, 'from-position not mapped in existing datafile'), 'point');
   assert.equal(k(500, 'target island detected for section 0'), 'island');
-  assert.equal(k(500, 'operation killed by thread-priority-watchdog after 60 seconds'), 'timeout');
+  assert.equal(k(400, 'operation killed by thread-priority-watchdog after 0 seconds'), 'busy');
+  assert.equal(k(0, 'Zeitüberschreitung beim Routing-Server'), 'timeout');
   assert.equal(k(500, 'profile m11n-gravel does not exist'), 'profile');
   assert.equal(k(500, 'no track found at pass=0'), 'notrack');
   assert.equal(k(500, 'datafile E10_N50.rd5 not found'), 'data');

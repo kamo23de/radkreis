@@ -55,28 +55,22 @@
           <option value="trekking">Trekking</option>
           <option value="fastbike">Rennrad (fastbike)</option>
           <option value="fastbike-lowtraffic">Rennrad, wenig Verkehr</option>
-          <option value="randonneur">Randonneur</option>
-          <option value="ffmbb-long-distance-cycling">Langstrecke (ffmbb)</option>
-          <option value="m11n-gravel">Gravel (m11n)</option>
           <option value="gravel">Gravel</option>
-          <option value="MTB">MTB</option>
           <option value="safety">Sicher (safety)</option>
           <option value="shortest">Kürzeste</option>
           <option value="__custom">Eigenes Profil …</option>
         </select>
       </div>
     </div>
-    <input type="text" id="customProfile" placeholder="Profilname, z. B. gravel" style="display:none;margin-top:6px">
+    <input type="text" id="customProfile" placeholder="Profilname auf dem Server, z. B. trekking-steep" style="display:none;margin-top:6px">
     <details style="margin-top:8px">
       <summary>Routing-Server</summary>
       <select id="server" style="margin-top:6px">
-        <option value="auto">Automatisch (bikerouter.de-Engine, Fallback brouter.de)</option>
-        <option value="bikerouter">bikerouter.de-Engine</option>
         <option value="brouter">brouter.de</option>
         <option value="custom">Eigener BRouter-Server …</option>
       </select>
       <input type="text" id="customServer" placeholder="https://mein-server/brouter" style="display:none;margin-top:6px">
-      <div class="hint">Routen über 250 km Luftlinie werden in ~150-km-Etappen entlang der Großkreislinie berechnet und zusammengesetzt.</div>
+      <div class="hint">Routen über 250 km Luftlinie werden in ~150-km-Etappen entlang der Großkreislinie berechnet und zusammengesetzt. Die Engine von bikerouter.de lässt keine Anfragen anderer Web-Apps zu – geroutet wird deshalb über brouter.de.</div>
     </details>
   </section>
 

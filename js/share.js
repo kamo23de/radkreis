@@ -5,7 +5,7 @@ import { decodeShare, encodeShare, planToShare, shareToPlan } from './core.js';
 import { STORE_KEY } from './config.js';
 import { state } from './state.js';
 import { $, esc, isTouch } from './util.js';
-import { profileName } from './routing.js';
+import { PROFILE_REPLACED, profileName } from './routing.js';
 import { startUnix, toLocalInput } from './weather.js';
 import { toast } from './targets.js';
 import { closeModal } from './export.js';
@@ -56,6 +56,7 @@ export function openSharedFromHash(){
   try{ prevRaw=localStorage.getItem(STORE_KEY); prev=JSON.parse(prevRaw||'null')||{}; backup=localStorage.getItem(BACKUP_KEY); }catch{}
   // Eigene Planung sichern – außer sie ist schon diese Tour (Link erneut geöffnet), sonst ginge die Sicherung verloren
   if(prev.start&&prevRaw&&!sameTour(prev,p)){ backup=prevRaw; try{ localStorage.setItem(BACKUP_KEY,prevRaw); }catch{} }
+  if(PROFILE_REPLACED[p.profile]) p.profile=PROFILE_REPLACED[p.profile];   // Link aus der Zeit mit bikerouter-Profilen
   const known=[...$('profile').options].some(o=>o.value===p.profile&&o.value!=='__custom');
   const plan={...prev, ...p,
     profile:known?p.profile:'__custom', customProfile:known?(prev.customProfile||''):p.profile,

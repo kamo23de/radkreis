@@ -16,7 +16,7 @@ function gpxDoc(routes,name,coordsFor=r=>r.coords){
   const wpts=[`<wpt lat="${state.start.lat.toFixed(6)}" lon="${state.start.lng.toFixed(6)}"><name>Start: ${esc(state.startName)}</name></wpt>`]
     .concat(routes.map(r=>`<wpt lat="${r.latlng.lat.toFixed(6)}" lon="${r.latlng.lng.toFixed(6)}"><name>${esc(label(r))}</name></wpt>`));
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Radrouten-Radar (Routing: bikerouter.de / BRouter)" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Radrouten-Radar (Routing: BRouter / brouter.de)" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>${esc(name)}</name><time>${new Date().toISOString()}</time></metadata>
 ${wpts.join('\n')}
 ${routes.map(r=>gpxTrack(r,coordsFor(r))).join('\n')}

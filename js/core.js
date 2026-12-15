@@ -96,7 +96,7 @@ export function routeWaypoints(coords,{splitIdx=null,tolM=250,maxGapM=10000,maxP
 }
 
 /* ---- Fehler des Routing-Servers (BRouter) einordnen
-   BRouter meldet fast alle Probleme mit HTTP 500 und einem Text. Ohne erkennbaren Grund (leere Antwort,
+   BRouter meldet fast alle Probleme mit HTTP 400/500 und einem Text. Ohne erkennbaren Grund (leere Antwort,
    Fehlerseite eines vorgeschalteten Servers, 429/502/503/504) gilt der Fehler als vorübergehend. */
 export function routingErrorText(body){ // Text einer Fehlerantwort lesbar machen (HTML-Fehlerseiten entschärfen)
   return String(body??'').replace(/<(script|style)[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
@@ -105,7 +105,8 @@ export function classifyRoutingError(status,text){
   const t=String(text||'');
   if(/not mapped/i.test(t)) return 'point';
   if(/island/i.test(t)) return 'island';
-  if(/watchdog|killed|time.?out|time limit|zeitüberschreitung/i.test(t)) return 'timeout';
+  if(/watchdog|killed/i.test(t)) return 'busy';          // Server ausgelastet: bricht aufwendige Anfragen ab (oft nach 0–1 s)
+  if(/time.?out|time limit|zeitüberschreitung/i.test(t)) return 'timeout';
   if(/profile/i.test(t)) return 'profile';
   if(/no track found|no route|keine route/i.test(t)) return 'notrack';
   if(/datafile|\.rd5|segment.{0,20}not found/i.test(t)) return 'data';

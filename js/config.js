@@ -6,7 +6,6 @@ export const SEGMENT_THRESHOLD_M = 250e3;   // ab dieser Luftlinie in Etappen ro
 export const LEG_M = 150e3;                 // Ziel-Etappenlänge
 export const MAX_PARALLEL = 3;              // gleichzeitige Anfragen an den Routing-Server
 export const SERVERS = {
-  bikerouter: {name:'bikerouter.de', url:'https://bikerouter.de/brouter-engine/brouter'},
   brouter:    {name:'brouter.de',    url:'https://brouter.de/brouter'}
 };
 export const OM_FORECAST = 'https://api.open-meteo.com/v1/forecast';
