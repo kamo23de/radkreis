@@ -374,3 +374,23 @@ test('routeWaypoints: Anzahl bleibt bei langen, kurvigen Routen begrenzt', () =>
   assert.ok(w.length <= 40 + 62, `Anzahl ${w.length}`);
   assert.deepEqual(w[0], c[0]); assert.deepEqual(w.at(-1), c.at(-1));
 });
+
+/* ---- Fehler des Routing-Servers */
+test('classifyRoutingError: typische BRouter-Meldungen', () => {
+  const k = (s, t) => C.classifyRoutingError(s, t);
+  assert.equal(k(500, ''), 'transient');
+  assert.equal(k(502, '502 Bad Gateway nginx'), 'transient');
+  assert.equal(k(429, 'Too many requests'), 'transient');
+  assert.equal(k(500, 'from-position not mapped in existing datafile'), 'point');
+  assert.equal(k(500, 'target island detected for section 0'), 'island');
+  assert.equal(k(500, 'operation killed by thread-priority-watchdog after 60 seconds'), 'timeout');
+  assert.equal(k(500, 'profile m11n-gravel does not exist'), 'profile');
+  assert.equal(k(500, 'no track found at pass=0'), 'notrack');
+  assert.equal(k(500, 'datafile E10_N50.rd5 not found'), 'data');
+  assert.equal(k(400, 'bad request'), 'other');
+});
+test('routingErrorText: HTML-Fehlerseiten werden zu kurzem Text', () => {
+  assert.equal(C.routingErrorText('<html><head><title>502 Bad Gateway</title><style>b{}</style></head><body><h1>Bad Gateway</h1></body></html>'), '502 Bad Gateway Bad Gateway');
+  assert.equal(C.routingErrorText(null), '');
+  assert.ok(C.routingErrorText('x'.repeat(1000)).length <= 240);
+});
