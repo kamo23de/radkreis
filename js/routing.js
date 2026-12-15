@@ -18,21 +18,15 @@ function limit(fn){
   });
 }
 export function profileName(){ const v=$('profile').value; return v==='__custom' ? ($('customProfile').value.trim()||'trekking') : v; }
-// Profile, die es sicher auch auf brouter.de gibt. Alle anderen (z. B. Gravel m11n, Rennrad wenig Verkehr,
-// Langstrecke, Randonneur, MTB) sind Spezialprofile von bikerouter.de – dorthin wird nicht ausgewichen.
-const BROUTER_DE_PROFILES=new Set(['trekking','fastbike','safety','shortest']);
-export const bikerouterOnly=()=>!BROUTER_DE_PROFILES.has(profileName());
+// Routing über brouter.de (oder einen eigenen BRouter-Server). Die Engine von bikerouter.de gibt ihre
+// Antworten nur für die eigene Website frei (CORS) und ist aus anderen Web-Apps heraus nicht nutzbar.
+// Angebotene Profile (index.html): trekking, fastbike, fastbike-lowtraffic, gravel, safety, shortest – alle auf brouter.de vorhanden.
+// Frühere Profile (nur bei bikerouter.de) → nächstliegendes Profil auf brouter.de
+export const PROFILE_REPLACED={'m11n-gravel':'gravel', 'MTB':'gravel', 'randonneur':'fastbike-lowtraffic', 'ffmbb-long-distance-cycling':'fastbike-lowtraffic'};
 function serverList(){
-  const v=$('server').value;
-  if(v==='custom'){ const u=$('customServer').value.trim(); return u?[{name:'eigener Server',url:u}]:[SERVERS.brouter]; }
-  if(v==='bikerouter') return [SERVERS.bikerouter];
-  if(v==='brouter') return [SERVERS.brouter];
-  return bikerouterOnly()?[SERVERS.bikerouter]:[SERVERS.bikerouter, SERVERS.brouter];
+  if($('server').value==='custom'){ const u=$('customServer').value.trim(); if(u) return [{name:'eigener Server',url:u}]; }
+  return [SERVERS.brouter];
 }
-// Server, die eben nicht erreichbar waren, werden kurz übersprungen (nur im Modus „Automatisch“ mit Ersatzserver)
-const DEAD_MS=2*60e3;
-export const deadServers=new Map();   // URL → Zeitpunkt, bis zu dem übersprungen wird
-const isDead=url=>(deadServers.get(url)||0)>Date.now();
 const RETRY_DELAYS=[1500,4000];     // vorübergehende Serverfehler: zweimal mit Pause wiederholen
 const pause=(ms,signal)=>new Promise((res,rej)=>{
   const t=setTimeout(res,ms);
@@ -43,11 +37,7 @@ function serverError(s,status,body){
   return Object.assign(e,{server:true, status, kind:classifyRoutingError(status,text), serverName:s.name, detail:text});
 }
 async function fetchLeg(a,b,signal,{timeout=90000,alt=0}={}){
-  let servers=serverList();
-  if($('server').value==='auto'&&servers.length>1){ const alive=servers.filter(s=>!isDead(s.url)); if(alive.length) servers=alive; }
-  if(servers.length===1&&servers[0]===SERVERS.brouter&&bikerouterOnly())   // kann dort nicht gelingen – gar nicht erst fragen
-    throw Object.assign(new Error('Profil auf brouter.de nicht verfügbar'),{server:true,kind:'profile',serverName:SERVERS.brouter.name});
-  const errs=[];
+  const servers=serverList(), errs=[];
   for(const s of servers){
     const url=`${s.url}?lonlats=${a.lng.toFixed(6)},${a.lat.toFixed(6)}|${b.lng.toFixed(6)},${b.lat.toFixed(6)}&profile=${encodeURIComponent(profileName())}&alternativeidx=${alt}&format=geojson`;
     for(let attempt=0;;attempt++){
@@ -71,18 +61,15 @@ async function fetchLeg(a,b,signal,{timeout=90000,alt=0}={}){
         errs.push(e);
         if(!e.server){                       // keine Antwort – oder eine Fehlerantwort, die der Browser blockiert (fehlende CORS-Freigabe)
           if(attempt<RETRY_DELAYS.length){ await pause(RETRY_DELAYS[attempt],signal); continue; }
-          if(servers.length>1) deadServers.set(s.url,Date.now()+DEAD_MS);
           break;
         }
         if(e.kind==='point'||e.kind==='island') throw e;                          // liegt am Punkt, nicht am Server
-        if(e.kind==='transient'&&attempt<RETRY_DELAYS.length){ await pause(RETRY_DELAYS[attempt],signal); continue; }
+        if((e.kind==='transient'||e.kind==='busy')&&attempt<RETRY_DELAYS.length){ await pause(RETRY_DELAYS[attempt],signal); continue; }
         break;
       }
     }
   }
-  // Aussagekräftigsten Fehler melden: Kennt der Ersatzserver nur das Profil nicht (z. B. Gravel m11n
-  // gibt es nur bei bikerouter.de), zählt der Fehler des ersten Servers.
-  throw errs.find(e=>e.server&&e.kind!=='profile')||errs.find(e=>e.server)||errs[0];
+  throw errs.find(e=>e.server)||errs[0];
 }
 const isPointProblem = e => e.kind==='point'||e.kind==='island'||/not mapped|island|position/i.test(e.message||'');
 async function routeLeg(a,b,signal,depth=0,alt=0){
@@ -107,7 +94,7 @@ async function computeLegs(pts,signal,onProgress,alt=0){
       if(r.status==='fulfilled') continue;
       const e=r.reason; if(e.name==='AbortError') throw e;
       // Zwischenpunkte verschieben hilft nur, wenn es am Punkt bzw. an der Verbindung liegt
-      if(['profile','data','transient','timeout'].includes(e.kind)||!e.server) throw e;
+      if(['profile','data','transient','timeout','busy'].includes(e.kind)||!e.server) throw e;
       res[i]=undefined;
       let cand=/from/i.test(e.message)?[i]:/to-?pos|target/i.test(e.message)?[i+1]:[i,i+1];
       cand=cand.filter(j=>j>0&&j<n);
@@ -133,14 +120,12 @@ function friendlyError(e){
     return 'Routing-Server nicht erreichbar (Netzwerk oder CORS). Anderen Server unter „Routing-Server“ wählen oder die Seite über http:// statt file:// öffnen.';
   }
   const kind=e.kind||classifyRoutingError(e.status||0,m), why=e.detail?` (Meldung: „${e.detail}“)`:'';
-  // brouter.de ausdrücklich gewählt, aber Spezialprofil von bikerouter.de
-  if(srv===SERVERS.brouter.name&&bikerouterOnly()&&$('server').value==='brouter')
-    return `Das Profil „${profileName()}“ gibt es nur bei bikerouter.de. Unter „Routing-Server“ bitte „Automatisch“ oder „bikerouter.de-Engine“ wählen.`;
   switch(kind){
     case 'point': return 'Punkt liegt zu weit von einem routbaren Weg entfernt (oder außerhalb der Kartendaten). Marker etwas verschieben.';
     case 'island': return 'Punkt liegt auf einer „Insel“ ohne Wegverbindung. Marker verschieben.';
-    case 'profile': return `Profil „${profileName()}“ ist auf ${srv} unbekannt (Spezialprofile gibt es nur bei bikerouter.de)${why}.`;
-    case 'timeout': return `${srv} hat die Berechnung abgebrochen, weil sie zu lange dauerte – trotz Aufteilung in kürzere Etappen. Aufwendige Profile wie Gravel (m11n) sind bei langen Strecken besonders betroffen: später erneut versuchen, Ziel näher setzen oder ein anderes Profil wählen${why}.`;
+    case 'profile': return `Profil „${profileName()}“ ist auf ${srv} unbekannt${why}. Bitte ein Profil aus der Liste wählen.`;
+    case 'busy': return `${srv} ist gerade ausgelastet und hat die Berechnung abgebrochen – auch nach mehreren Versuchen und Aufteilung in kürzere Etappen. In ein paar Minuten mit „↻ Erneut“ nochmal probieren${why}.`;
+    case 'timeout': return `${srv} hat nicht rechtzeitig geantwortet – trotz Aufteilung in kürzere Etappen. Später erneut versuchen oder das Ziel näher setzen${why}.`;
     case 'notrack': return `${srv} findet mit dem Profil „${profileName()}“ keine Verbindung. Marker verschieben oder ein anderes Profil wählen${why}.`;
     case 'data': return `${srv}: Kartendaten für dieses Gebiet fehlen gerade (z. B. während einer Datenaktualisierung) – später erneut versuchen${why}.`;
     case 'transient': return `${srv} ist gerade gestört${e.status?` (HTTP ${e.status})`:''} – auch nach mehreren Versuchen. In ein paar Minuten mit „↻ Erneut“ nochmal probieren${why}.`;

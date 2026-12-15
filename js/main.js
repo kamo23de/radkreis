@@ -5,7 +5,7 @@ import { $ } from './util.js';
 import { hoverMarker, map, setMsg } from './map.js';
 import { setupSearch } from './geocode.js';
 import { drawCircle, fitCircle, setStart } from './start.js';
-import { computeRoute, deadServers, toggleCustom } from './routing.js';
+import { computeRoute, toggleCustom } from './routing.js';
 import { maxDurationH, nextFullHour, scheduleWeather, setStartUnix, startUnix } from './weather.js';
 import { addTarget, offerUndo, removeTarget, snapshot } from './targets.js';
 import { exportAll } from './export.js';
@@ -41,7 +41,7 @@ $('radius').addEventListener('change',()=>{
   if(!isFinite(v)||v<=0) v=100; v=Math.min(MAX_RADIUS_KM,v);
   $('radius').value=v; state.radiusKm=v; drawCircle(); fitCircle(); save(); renderAll();
 });
-const recalcAll=()=>{ deadServers.clear(); state.routes.forEach(computeRoute); };
+const recalcAll=()=>{ state.routes.forEach(computeRoute); };
 $('profile').addEventListener('change',()=>{ toggleCustom(); save(); if($('profile').value!=='__custom') recalcAll(); });
 $('customProfile').addEventListener('change',()=>{ save(); recalcAll(); });
 $('server').addEventListener('change',()=>{ toggleCustom(); save(); if($('server').value!=='custom') recalcAll(); });

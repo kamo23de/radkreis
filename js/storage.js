@@ -3,9 +3,9 @@ import { STORE_KEY } from './config.js';
 import { state } from './state.js';
 import { $ } from './util.js';
 import { setStart } from './start.js';
-import { toggleCustom } from './routing.js';
+import { PROFILE_REPLACED, toggleCustom } from './routing.js';
 import { nextFullHour, toLocalInput } from './weather.js';
-import { addTarget } from './targets.js';
+import { addTarget, toast } from './targets.js';
 import { normalizeWeights } from './ranking.js';
 
 /* ================================================================ Persistenz (localStorage) */
@@ -24,9 +24,22 @@ export function save(){
     }));
   }catch{}
 }
+// Frühere Einstellungen umstellen: bikerouter-Engine → brouter.de, nicht mehr angebotene Profile → nächstliegendes Profil
+const PROFILE_LABEL=p=>({'m11n-gravel':'Gravel (m11n)','MTB':'MTB','randonneur':'Randonneur','ffmbb-long-distance-cycling':'Langstrecke (ffmbb)'})[p]||p;
+export function migrateSettings(s){
+  if(s.server==='auto'||s.server==='bikerouter') s.server='brouter';
+  const old=s.profile==='__custom'?s.customProfile:s.profile, rep=PROFILE_REPLACED[old];
+  if(rep){
+    s.profile=rep; if(old===s.customProfile) s.customProfile='';
+    const label=$('profile').querySelector(`option[value="${rep}"]`)?.textContent||rep;
+    setTimeout(()=>toast(`Das Profil „${PROFILE_LABEL(old)}“ gibt es nur bei bikerouter.de, das keine Anfragen anderer Apps zulässt – stattdessen wird „${label}“ verwendet.`,{ms:10000}),300);
+  }
+  return s;
+}
 function readStored(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY)||'null'); }catch{ return null; } }
 export function restore(s=readStored()){   // beim Programmstart: gespeicherte oder per Link geteilte Planung übernehmen
   $('startTime').value=toLocalInput(new Date(nextFullHour()*1000));
+  if(s) migrateSettings(s);
   if(!s) return;
   ['profile','customProfile','server','customServer','speed','hpd','wxMode','routeColor','retDefault','maxDur','paceModel','mass'].forEach(k=>{ if(s[k]!=null&&s[k]!=='') $(k).value=s[k]; });
   if(s.showArrows!=null) $('showArrows').checked=s.showArrows;
