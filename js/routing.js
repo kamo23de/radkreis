@@ -1,5 +1,5 @@
 // Radrouten-Radar – Modul „routing“
-import { bearing, climb, cumDist, destination, haversine, interpolate, overlapShare, parseTags, rollingSurface } from './core.js';
+import { bearing, classifyRoutingError, climb, cumDist, destination, haversine, interpolate, overlapShare, parseTags, rollingSurface, routingErrorText } from './core.js';
 import { LEG_M, MAX_PARALLEL, SEGMENT_THRESHOLD_M, SERVERS } from './config.js';
 import { state } from './state.js';
 import { $ } from './util.js';
@@ -26,40 +26,57 @@ function serverList(){
   return [SERVERS.bikerouter, SERVERS.brouter];
 }
 export const deadServers=new Set();
+const RETRY_DELAYS=[1500,4000];     // vorübergehende Serverfehler: zweimal mit Pause wiederholen
+const pause=(ms,signal)=>new Promise((res,rej)=>{
+  const t=setTimeout(res,ms);
+  signal&&signal.addEventListener('abort',()=>{ clearTimeout(t); rej(new DOMException('Abgebrochen','AbortError')); },{once:true});
+});
+function serverError(s,status,body){
+  const text=routingErrorText(body), e=new Error(text||('HTTP '+status));
+  return Object.assign(e,{server:true, status, kind:classifyRoutingError(status,text), serverName:s.name, detail:text});
+}
 async function fetchLeg(a,b,signal,{timeout=90000,alt=0}={}){
   let servers=serverList();
   if($('server').value==='auto'){ const alive=servers.filter(s=>!deadServers.has(s.url)); if(alive.length) servers=alive; }
-  let lastErr;
+  const errs=[];
   for(const s of servers){
     const url=`${s.url}?lonlats=${a.lng.toFixed(6)},${a.lat.toFixed(6)}|${b.lng.toFixed(6)},${b.lat.toFixed(6)}&profile=${encodeURIComponent(profileName())}&alternativeidx=${alt}&format=geojson`;
-    try{
-      return await limit(async()=>{
-        const tc=new AbortController(); let timedOut=false;
-        const onAbort=()=>tc.abort(); signal&&signal.addEventListener('abort',onAbort,{once:true});
-        const tm=setTimeout(()=>{ timedOut=true; tc.abort(); },timeout);
-        let resp,txt;
-        try{ resp=await fetch(url,{signal:tc.signal}); txt=await resp.text(); }
-        catch(err){ if(timedOut){ const e=new Error('Zeitüberschreitung beim Routing-Server'); e.server=true; throw e; } throw err; }
-        finally{ clearTimeout(tm); signal&&signal.removeEventListener('abort',onAbort); }
-        if(!resp.ok){ const e=new Error(txt.trim().slice(0,300)||('HTTP '+resp.status)); e.server=true; throw e; }
-        let gj; try{ gj=JSON.parse(txt); }catch{ const e=new Error(txt.trim().slice(0,300)); e.server=true; throw e; }
-        const f=gj.features&&gj.features[0]; if(!f) throw new Error('Leere Antwort vom Routing-Server');
-        return {coords:f.geometry.coordinates, props:f.properties||{}, server:s.name};
-      });
-    }catch(e){
-      if(e.name==='AbortError') throw e;
-      lastErr=e;
-      if(!e.server && servers.length>1) deadServers.add(s.url);
-      if(e.server && /not mapped|island/i.test(e.message)) throw e;
+    for(let attempt=0;;attempt++){
+      try{
+        return await limit(async()=>{
+          const tc=new AbortController(); let timedOut=false;
+          const onAbort=()=>tc.abort(); signal&&signal.addEventListener('abort',onAbort,{once:true});
+          const tm=setTimeout(()=>{ timedOut=true; tc.abort(); },timeout);
+          let resp,txt;
+          try{ resp=await fetch(url,{signal:tc.signal}); txt=await resp.text(); }
+          catch(err){ if(timedOut) throw Object.assign(new Error('Zeitüberschreitung beim Routing-Server'),{server:true,kind:'timeout',serverName:s.name}); throw err; }
+          finally{ clearTimeout(tm); signal&&signal.removeEventListener('abort',onAbort); }
+          if(!resp.ok) throw serverError(s,resp.status,txt);
+          let gj; try{ gj=JSON.parse(txt); }catch{ throw serverError(s,resp.status,txt); }
+          const f=gj.features&&gj.features[0]; if(!f) throw Object.assign(new Error('Leere Antwort vom Routing-Server'),{server:true,kind:'transient',serverName:s.name});
+          return {coords:f.geometry.coordinates, props:f.properties||{}, server:s.name};
+        });
+      }catch(e){
+        if(e.name==='AbortError') throw e;
+        if(!e.serverName) e.serverName=s.name;
+        errs.push(e);
+        if(!e.server){ if(servers.length>1) deadServers.add(s.url); break; }      // nicht erreichbar → nächster Server
+        if(e.kind==='point'||e.kind==='island') throw e;                          // liegt am Punkt, nicht am Server
+        if(e.kind==='transient'&&attempt<RETRY_DELAYS.length){ await pause(RETRY_DELAYS[attempt],signal); continue; }
+        break;
+      }
     }
   }
-  throw lastErr;
+  // Aussagekräftigsten Fehler melden: Kennt der Ersatzserver nur das Profil nicht (z. B. Gravel m11n
+  // gibt es nur bei bikerouter.de), zählt der Fehler des ersten Servers.
+  throw errs.find(e=>e.server&&e.kind!=='profile')||errs.find(e=>e.server)||errs[0];
 }
-const isPointProblem = e => /not mapped|island|position/i.test(e.message||'');
+const isPointProblem = e => e.kind==='point'||e.kind==='island'||/not mapped|island|position/i.test(e.message||'');
 async function routeLeg(a,b,signal,depth=0,alt=0){
   try{ return [await fetchLeg(a,b,signal,{alt})]; }
   catch(e){
-    if(e.name==='AbortError'||depth>=2||isPointProblem(e)||!e.server||haversine(a,b)<40e3) throw e;
+    // Etappe teilen hilft bei Zeitlimit/Überlastung – nicht bei unbekanntem Profil, fehlender Verbindung oder fehlenden Daten
+    if(e.name==='AbortError'||depth>=2||isPointProblem(e)||!e.server||['profile','notrack','data'].includes(e.kind)||haversine(a,b)<40e3) throw e;
     const m=interpolate(a,b,.5);
     return [...await routeLeg(a,m,signal,depth+1,alt), ...await routeLeg(m,b,signal,depth+1,alt)];
   }
@@ -76,6 +93,8 @@ async function computeLegs(pts,signal,onProgress,alt=0){
       const r=results[k], i=todo[k];
       if(r.status==='fulfilled') continue;
       const e=r.reason; if(e.name==='AbortError') throw e;
+      // Zwischenpunkte verschieben hilft nur, wenn es am Punkt bzw. an der Verbindung liegt
+      if(['profile','data','transient','timeout'].includes(e.kind)||!e.server) throw e;
       res[i]=undefined;
       let cand=/from/i.test(e.message)?[i]:/to-?pos|target/i.test(e.message)?[i+1]:[i,i+1];
       cand=cand.filter(j=>j>0&&j<n);
@@ -92,17 +111,24 @@ async function computeLegs(pts,signal,onProgress,alt=0){
   return res.flat();
 }
 function friendlyError(e){
-  const m=e.message||String(e);
+  const m=e.message||String(e), srv=e.serverName||'Routing-Server';
   if(e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(m)){
     const cs=$('server').value==='custom'?$('customServer').value.trim():'';
     if(location.protocol==='https:'&&/^http:/i.test(cs))
       return 'Der eigene Routing-Server nutzt http://. Von einer https-Seite aus blockiert der Browser solche Anfragen (Mixed Content) – Server per https:// erreichbar machen.';
     return 'Routing-Server nicht erreichbar (Netzwerk oder CORS). Anderen Server unter „Routing-Server“ wählen oder die Seite über http:// statt file:// öffnen.';
   }
-  if(/not mapped/i.test(m)) return 'Punkt liegt zu weit von einem routbaren Weg entfernt (oder außerhalb der Kartendaten). Marker etwas verschieben.';
-  if(/island/i.test(m)) return 'Punkt liegt auf einer „Insel“ ohne Wegverbindung. Marker verschieben.';
-  if(/profile/i.test(m)) return 'Profil auf diesem Server unbekannt (Spezialprofile gibt es nur bei bikerouter.de): '+m;
-  return m;
+  const kind=e.kind||classifyRoutingError(e.status||0,m), why=e.detail?` (Meldung: „${e.detail}“)`:'';
+  switch(kind){
+    case 'point': return 'Punkt liegt zu weit von einem routbaren Weg entfernt (oder außerhalb der Kartendaten). Marker etwas verschieben.';
+    case 'island': return 'Punkt liegt auf einer „Insel“ ohne Wegverbindung. Marker verschieben.';
+    case 'profile': return `Profil „${profileName()}“ ist auf ${srv} unbekannt (Spezialprofile gibt es nur bei bikerouter.de)${why}.`;
+    case 'timeout': return `${srv} hat die Berechnung abgebrochen, weil sie zu lange dauerte – trotz Aufteilung in kürzere Etappen. Aufwendige Profile wie Gravel (m11n) sind bei langen Strecken besonders betroffen: später erneut versuchen, Ziel näher setzen oder ein anderes Profil wählen${why}.`;
+    case 'notrack': return `${srv} findet mit dem Profil „${profileName()}“ keine Verbindung. Marker verschieben oder ein anderes Profil wählen${why}.`;
+    case 'data': return `${srv}: Kartendaten für dieses Gebiet fehlen gerade (z. B. während einer Datenaktualisierung) – später erneut versuchen${why}.`;
+    case 'transient': return `${srv} ist gerade gestört${e.status?` (HTTP ${e.status})`:''} – auch nach mehreren Versuchen. In ein paar Minuten mit „↻ Erneut“ nochmal probieren${why}.`;
+    default: return `${srv}: ${m}`;
+  }
 }
 export const RET_MODES={none:'kein Rückweg', best:'optimal berechnet', same:'gleiche Strecke zurück', alt:'andere Strecke zurück'};
 function legPoints(a,b){

@@ -95,6 +95,24 @@ export function routeWaypoints(coords,{splitIdx=null,tolM=250,maxGapM=10000,maxP
   return [...new Set(out)].map(i=>coords[i]);
 }
 
+/* ---- Fehler des Routing-Servers (BRouter) einordnen
+   BRouter meldet fast alle Probleme mit HTTP 500 und einem Text. Ohne erkennbaren Grund (leere Antwort,
+   Fehlerseite eines vorgeschalteten Servers, 429/502/503/504) gilt der Fehler als vorübergehend. */
+export function routingErrorText(body){ // Text einer Fehlerantwort lesbar machen (HTML-Fehlerseiten entschärfen)
+  return String(body??'').replace(/<(script|style)[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
+}
+export function classifyRoutingError(status,text){
+  const t=String(text||'');
+  if(/not mapped/i.test(t)) return 'point';
+  if(/island/i.test(t)) return 'island';
+  if(/watchdog|killed|time.?out|time limit|zeitüberschreitung/i.test(t)) return 'timeout';
+  if(/profile/i.test(t)) return 'profile';
+  if(/no track found|no route|keine route/i.test(t)) return 'notrack';
+  if(/datafile|\.rd5|segment.{0,20}not found/i.test(t)) return 'data';
+  if(status===429||(status>=500&&status<600)) return 'transient';
+  return 'other';
+}
+
 /* ================================================================ Zeitmodell
    v   = Ø-Tempo in Bewegung (km/h)
    hpd = reine Fahrstunden pro Tag (24 = durchfahren)
