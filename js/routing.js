@@ -18,14 +18,21 @@ function limit(fn){
   });
 }
 export function profileName(){ const v=$('profile').value; return v==='__custom' ? ($('customProfile').value.trim()||'trekking') : v; }
+// Profile, die es sicher auch auf brouter.de gibt. Alle anderen (z. B. Gravel m11n, Rennrad wenig Verkehr,
+// Langstrecke, Randonneur, MTB) sind Spezialprofile von bikerouter.de – dorthin wird nicht ausgewichen.
+const BROUTER_DE_PROFILES=new Set(['trekking','fastbike','safety','shortest']);
+export const bikerouterOnly=()=>!BROUTER_DE_PROFILES.has(profileName());
 function serverList(){
   const v=$('server').value;
   if(v==='custom'){ const u=$('customServer').value.trim(); return u?[{name:'eigener Server',url:u}]:[SERVERS.brouter]; }
   if(v==='bikerouter') return [SERVERS.bikerouter];
   if(v==='brouter') return [SERVERS.brouter];
-  return [SERVERS.bikerouter, SERVERS.brouter];
+  return bikerouterOnly()?[SERVERS.bikerouter]:[SERVERS.bikerouter, SERVERS.brouter];
 }
-export const deadServers=new Set();
+// Server, die eben nicht erreichbar waren, werden kurz übersprungen (nur im Modus „Automatisch“ mit Ersatzserver)
+const DEAD_MS=2*60e3;
+export const deadServers=new Map();   // URL → Zeitpunkt, bis zu dem übersprungen wird
+const isDead=url=>(deadServers.get(url)||0)>Date.now();
 const RETRY_DELAYS=[1500,4000];     // vorübergehende Serverfehler: zweimal mit Pause wiederholen
 const pause=(ms,signal)=>new Promise((res,rej)=>{
   const t=setTimeout(res,ms);
@@ -37,7 +44,9 @@ function serverError(s,status,body){
 }
 async function fetchLeg(a,b,signal,{timeout=90000,alt=0}={}){
   let servers=serverList();
-  if($('server').value==='auto'){ const alive=servers.filter(s=>!deadServers.has(s.url)); if(alive.length) servers=alive; }
+  if($('server').value==='auto'&&servers.length>1){ const alive=servers.filter(s=>!isDead(s.url)); if(alive.length) servers=alive; }
+  if(servers.length===1&&servers[0]===SERVERS.brouter&&bikerouterOnly())   // kann dort nicht gelingen – gar nicht erst fragen
+    throw Object.assign(new Error('Profil auf brouter.de nicht verfügbar'),{server:true,kind:'profile',serverName:SERVERS.brouter.name});
   const errs=[];
   for(const s of servers){
     const url=`${s.url}?lonlats=${a.lng.toFixed(6)},${a.lat.toFixed(6)}|${b.lng.toFixed(6)},${b.lat.toFixed(6)}&profile=${encodeURIComponent(profileName())}&alternativeidx=${alt}&format=geojson`;
@@ -60,7 +69,11 @@ async function fetchLeg(a,b,signal,{timeout=90000,alt=0}={}){
         if(e.name==='AbortError') throw e;
         if(!e.serverName) e.serverName=s.name;
         errs.push(e);
-        if(!e.server){ if(servers.length>1) deadServers.add(s.url); break; }      // nicht erreichbar → nächster Server
+        if(!e.server){                       // keine Antwort – oder eine Fehlerantwort, die der Browser blockiert (fehlende CORS-Freigabe)
+          if(attempt<RETRY_DELAYS.length){ await pause(RETRY_DELAYS[attempt],signal); continue; }
+          if(servers.length>1) deadServers.set(s.url,Date.now()+DEAD_MS);
+          break;
+        }
         if(e.kind==='point'||e.kind==='island') throw e;                          // liegt am Punkt, nicht am Server
         if(e.kind==='transient'&&attempt<RETRY_DELAYS.length){ await pause(RETRY_DELAYS[attempt],signal); continue; }
         break;
@@ -116,9 +129,13 @@ function friendlyError(e){
     const cs=$('server').value==='custom'?$('customServer').value.trim():'';
     if(location.protocol==='https:'&&/^http:/i.test(cs))
       return 'Der eigene Routing-Server nutzt http://. Von einer https-Seite aus blockiert der Browser solche Anfragen (Mixed Content) – Server per https:// erreichbar machen.';
+    if(e.serverName) return `${e.serverName} antwortet nicht – auch nach mehreren Versuchen. Entweder ist die Verbindung gestört, oder der Server hat einen Fehler gemeldet, den der Browser nicht anzeigen darf. In ein paar Minuten mit „↻ Erneut“ nochmal probieren.`;
     return 'Routing-Server nicht erreichbar (Netzwerk oder CORS). Anderen Server unter „Routing-Server“ wählen oder die Seite über http:// statt file:// öffnen.';
   }
   const kind=e.kind||classifyRoutingError(e.status||0,m), why=e.detail?` (Meldung: „${e.detail}“)`:'';
+  // brouter.de ausdrücklich gewählt, aber Spezialprofil von bikerouter.de
+  if(srv===SERVERS.brouter.name&&bikerouterOnly()&&$('server').value==='brouter')
+    return `Das Profil „${profileName()}“ gibt es nur bei bikerouter.de. Unter „Routing-Server“ bitte „Automatisch“ oder „bikerouter.de-Engine“ wählen.`;
   switch(kind){
     case 'point': return 'Punkt liegt zu weit von einem routbaren Weg entfernt (oder außerhalb der Kartendaten). Marker etwas verschieben.';
     case 'island': return 'Punkt liegt auf einer „Insel“ ohne Wegverbindung. Marker verschieben.';
